@@ -9,7 +9,6 @@ jobs:
       - name: Unzip and Build
         run: |
           apt-get update && apt-get install -y unzip
-          dkp-pacman -Syu --noconfirm 3ds-mpg123
           unzip -o "*.zip"
           cd ao3-3ds
           make
