@@ -8,11 +8,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unzip and Build
         run: |
-          apt-get update && apt-get install -y unzip
-          unzip -o *.zip
+          apt-get update && apt-get install -y unzip curl
+          unzip -o "*.zip"
           cd ao3-3ds
+          curl -sL https://githubusercontent.com -o source/dr_mp3.h
           make
+          find .. -name "*.3dsx" -exec cp -f {} ../final-ao3.3dsx \;
       - uses: actions/upload-artifact@v4
         with:
           name: ao3-3ds-build
-          path: ao3-3ds/*.3dsx
+          path: final-ao3.3dsx
