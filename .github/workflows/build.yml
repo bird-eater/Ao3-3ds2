@@ -8,10 +8,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unzip and Build
         run: |
-          apt-get update && apt-get install -y unzip curl
+          apt-get update && apt-get install -y unzip curl ca-certificates
           unzip -o "*.zip"
           cd ao3-3ds
-          curl -sL https://githubusercontent.com -o source/dr_mp3.h
+          curl -fSL https://jsdelivr.net -o source/dr_mp3.h || curl -fSL https://githubusercontent.com -o source/dr_mp3.h
           make
           find .. -name "*.3dsx" -exec cp -f {} ../final-ao3.3dsx \;
       - uses: actions/upload-artifact@v4
