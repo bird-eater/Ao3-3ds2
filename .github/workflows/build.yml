@@ -1,20 +1,19 @@
 name: Build 3DS
-on: [push, workflow_dispatch]
+on: [push]
 jobs:
   build:
     runs-on: ubuntu-latest
     container: devkitpro/devkitarm:latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip and Build
-        run: |
+      - run: |
           apt-get update && apt-get install -y unzip
           unzip -o "*.zip"
-          head -n 310 ao3-3ds/source/music.c > /tmp/m.c && mv /tmp/m.c ao3-3ds/source/music.c
-          cd ao3-3ds
-          make
-          find .. -name "*.3dsx" -exec cp -f {} ../final-ao3.3dsx \;
+          head -n 313 ao3-3ds/source/music.c > /tmp/m.c && mv /tmp/m.c ao3-3ds/source/music.c
+          sed -i 's/-lcurl/-lmpg123 -lcurl/g' ao3-3ds/Makefile
+          sed -i '/LIBS := -lmpg123$/d' ao3-3ds/Makefile
+          cd ao3-3ds && touch Makefile source/* && make clean && make
       - uses: actions/upload-artifact@v4
         with:
           name: ao3-3ds-build
-          path: final-ao3.3dsx
+          path: ao3-3ds/*.3dsx
