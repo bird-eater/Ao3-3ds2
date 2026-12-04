@@ -18,6 +18,7 @@ jobs:
           sed -i 's/curl_easy_setopt(\([^,]*\), *CURLOPT_URL, *\([^)]*\));/for(char *q=\2;*q;q++) if(q[0]==0x25\&\&q[1]==0x32\&\&q[2]==0x37){*q=0x27;memmove(q+1,q+3,strlen(q+3)+1);} curl_easy_setopt(\1, CURLOPT_URL, \2);/' ao3-3ds/source/net.c
           sed -i 's/static int on_progress/typedef void (*NetProgressFn)(long, long);\nstatic NetProgressFn g_prog_fn = NULL;\nvoid net_set_progress(NetProgressFn fn) { g_prog_fn = fn; }\nstatic int on_progress/' ao3-3ds/source/net.c
           sed -i '/on_progress/,/^}/ s/hidScanInput();/hidScanInput(); if (g_prog_fn) g_prog_fn((long)b, (long)a);/' ao3-3ds/source/net.c
+          sed -i 's/AO3-3DS\/1.0/Mozilla\/5.0 (Nintendo 3DS; U; ; en) AppleWebKit\/536.30 (KHTML, like Gecko) NintendoBrowser\/1.9.10160.EU/g' ao3-3ds/source/net.c
           cd ao3-3ds && touch Makefile source/* && make clean && make
       - uses: actions/upload-artifact@v4
         with:
