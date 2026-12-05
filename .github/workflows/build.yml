@@ -17,6 +17,7 @@ jobs:
           sed -i '/LIBS := -lmpg123$/d' ao3-3ds/Makefile
           sed -i '/sprites\.t3x/d' ao3-3ds/Makefile
           python3 -c 'import os,zlib,struct,shutil; p="ao3-3ds/icon.png"; c="ao3-3ds/cia/icon.png"; shutil.copy(c,p) if os.path.exists(c) else open(p,"wb").write(b"\x89PNG\r\n\x1a\n"+b"".join(struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff) for t,d in [(b"IHDR",struct.pack(">IIBBBBB",48,48,8,2,0,0,0)),(b"IDAT",zlib.compress(b"".join(b"\x00"+b"\xb5\x19\x19"*48 for _ in range(48)))),(b"IEND",b"")]))'
+          python3 -c 'import os,glob; files=os.listdir("ao3-3ds/gfx"); pick=lambda p: next((f for f in sorted(files) if p in f.lower() and f.lower().endswith(".png")), ""); imgs=[pick(f"chocko_{i}") for i in range(7)]+[pick("bpicture")]; open("ao3-3ds/gfx/sprites.t3s","w").write("--atlas -f rgba8888 -z auto\n"+"\n".join(x for x in imgs if x)+"\n")'
           cd ao3-3ds && touch Makefile source/* && make clean && mkdir -p romfs/gfx && tex3ds -i gfx/sprites.t3s -o romfs/gfx/sprites.t3x && smdhtool --create "AO3 3DS" "Archive of Our Own Reader" "bird-eat" icon.png ao3-3ds.smdh && make && 3dsxtool ao3-3ds.elf ao3-3ds.3dsx --smdh=ao3-3ds.smdh --romfs=romfs
       - uses: actions/upload-artifact@v4
         with:
