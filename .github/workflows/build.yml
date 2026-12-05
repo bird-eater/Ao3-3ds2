@@ -44,3 +44,4 @@ jobs:
           path: |
             ao3-3ds/*.3dsx
             ao3-3ds/*.cia
+
