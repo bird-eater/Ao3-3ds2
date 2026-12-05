@@ -21,6 +21,6 @@ jobs:
           sed -i '/on_progress/,/^}/ s/hidScanInput();/hidScanInput(); if (g_prog_fn) g_prog_fn((long)b, (long)a);/' ao3-3ds/source/net.c
           cd ao3-3ds && printf '\nromfs/gfx/sprites.t3x: gfx/sprites.t3s\n\t@mkdir -p romfs/gfx\n\ttex3ds -i $< -o $@\n' >> Makefile && touch Makefile source/* && make clean && make
           - uses: actions/upload-artifact@v4
-        with:
+          with:
           name: ao3-3ds-build
           path: ao3-3ds/*.3dsx
