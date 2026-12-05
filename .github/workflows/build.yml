@@ -11,6 +11,7 @@ jobs:
           unzip -o "*.zip"
           python3 -c 's=open("ao3-3ds/source/music.c").read(); i=s.find("void sfx_play"); j=s.find("\n}", i)+2; open("ao3-3ds/source/music.c","w").write(s[:j]+"\n")'
           python3 -c 's=open("ao3-3ds/source/main.c").read(); m=s.find("int main("); i=s.find("return 0;", m); j=s.find("}", i)+1; open("ao3-3ds/source/main.c","w").write(s[:j]+"\n")'
+          python3 -c 's=open("ao3-3ds/source/main.c").read(); old="NFC_AmiiboConfig acfg;"; i=s.find(old); j=s.find("}", i)+1; open("ao3-3ds/source/main.c","w").write(s[:i]+"NFC_AmiiboSettings aset; if (R_SUCCEEDED(nfcLoadAmiiboData()) && R_SUCCEEDED(nfcGetAmiiboSettings(&aset))) { is_mii_fighter = (aset.amiibo_id[0] == 0x07 && aset.amiibo_id[1] == 0xC0); }"+s[j:]) if i!=-1 else None'
           sed -i 's/theme_export_json/ui_theme_export_json/g; s/theme_import_json/ui_theme_import_json/g' ao3-3ds/source/main.c
           sed -i 's/-lcurl/-lmpg123 -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz/g' ao3-3ds/Makefile
           sed -i '/LIBS := -lmpg123$/d' ao3-3ds/Makefile
