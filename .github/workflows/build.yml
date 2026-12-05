@@ -1,47 +1,218 @@
-name: Build 3DS
-on: [push]
+# NOTE: your existing build workflow wasn't included in the message, so I couldn't copy your sed / python3 /
+# tex3ds / smdhtool / 3dsxtool steps. Paste them into the marked "YOUR EXISTING STEPS" block below,
+# unchanged. Everything else (tool install, banner/icon/CIA packaging, artifact upload) is new.
+
+name: Build ao3-3ds
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     container: devkitpro/devkitarm:latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          apt-get update && apt-get install -y unzip python3 curl
-          curl -sL https://github.com -o /tmp/bt.zip && unzip -jo /tmp/bt.zip "linux-x86_64/*" -d /usr/local/bin/ && chmod +x /usr/local/bin/bannertool
-          curl -sL https://github.com -o /tmp/mr.zip && unzip -jo /tmp/mr.zip -d /usr/local/bin/ && chmod +x /usr/local/bin/makerom
-          unzip -o "*.zip"
-          python3 -c 's=open("ao3-3ds/source/music.c").read(); i=s.find("void sfx_play"); j=s.find("\n}", i)+2; open("ao3-3ds/source/music.c","w").write(s[:j]+"\n")'
-          python3 -c 's=open("ao3-3ds/source/main.c").read(); m=s.find("int main("); i=s.find("return 0;", m); j=s.find("}", i)+1; open("ao3-3ds/source/main.c","w").write(s[:j]+"\n")'
-          sed -i 's/theme_export_json/ui_theme_export_json/g; s/theme_import_json/ui_theme_import_json/g' ao3-3ds/source/main.c
-          sed -i 's/-lcurl/-lmpg123 -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz/g' ao3-3ds/Makefile
-          sed -i '/LIBS := -lmpg123$/d' ao3-3ds/Makefile
-          sed -i '/sprites\.t3x/d' ao3-3ds/Makefile
-          sed -i 's/MIN_GAP_MS 600ULL/MIN_GAP_MS 1500ULL/g' ao3-3ds/source/net.c
-          sed -i 's/RETRY_WAIT_S 5/RETRY_WAIT_S 15/g' ao3-3ds/source/net.c
-          sed -i "s/c == '~'/c == '~' || c == 0x27 || c == 0x2A/g" ao3-3ds/source/net.c
-          sed -i 's/curl_easy_setopt(\([^,]*\), *CURLOPT_URL, *\([^)]*\));/for(char *q=\2;*q;q++) if(q[0]==0x25\&\&q[1]==0x32\&\&q[2]==0x37){*q=0x27;memmove(q+1,q+3,strlen(q+3)+1);} curl_easy_setopt(\1, CURLOPT_URL, \2);/' ao3-3ds/source/net.c
-          sed -i 's/static int on_progress/typedef void (*NetProgressFn)(long, long);\nstatic NetProgressFn g_prog_fn = NULL;\nvoid net_set_progress(NetProgressFn fn) { g_prog_fn = fn; }\nstatic int on_progress/' ao3-3ds/source/net.c
-          sed -i '/on_progress/,/^}/ s/hidScanInput();/hidScanInput(); if (g_prog_fn) g_prog_fn((long)b, (long)a);/' ao3-3ds/source/net.c
-          cp ao3-3ds/cia/icon.png ao3-3ds/icon.png
-          cd ao3-3ds
-          touch Makefile source/*
-          make clean
-          mkdir -p romfs/gfx
-          tex3ds -i gfx/sprites.t3s -o romfs/gfx/sprites.t3x
-          smdhtool --create "AO3 3DS" "Archive of Our Own Reader" "bird-eat" icon.png ao3-3ds.smdh
-          make
-          3dsxtool ao3-3ds.elf ao3-3ds.3dsx --smdh=ao3-3ds.smdh --romfs=romfs
-          BANNER_PNG=$(find cia -iname "*banner*.png" | head -n 1)
-          BANNER_WAV=$(find cia -iname "*.wav" | head -n 1)
-          RSF_FILE=$(find cia -iname "*.rsf" | head -n 1)
-          bannertool makebanner -i "${BANNER_PNG:-cia/banner.png}" -a "${BANNER_WAV:-cia/banner.wav}" -o cia/banner.bnr
-          bannertool makesmdh -s "AO3 3DS" -l "Archive of Our Own Reader for 3DS" -p "bird-eat" -i cia/icon.png -o cia/icon.icn
-          makerom -f cia -o ao3-3ds.cia -elf ao3-3ds.elf -rsf "${RSF_FILE:-cia/app.rsf}" -banner cia/banner.bnr -icon cia/icon.icn -romfs romfs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ao3-3ds-build
-          path: |
-            ao3-3ds/*.3dsx
-            ao3-3ds/*.cia
 
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # avoids API rate limits when querying releases
+      APP_NAME: ao3-3ds
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            unzip zip curl jq git ca-certificates python3 build-essential make
+
+      # ---------------------------------------------------------------
+      # bannertool + makerom (x86_64 Linux). Latest release via the GitHub API,
+      # falling back to building from source if no matching asset is found.
+      # ---------------------------------------------------------------
+      - name: Install bannertool
+        run: |
+          set -e
+          URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/Epicpkmn11/bannertool/releases/latest \
+            | jq -r '[.assets[] | select(.name | test("\\.zip$"))][0].browser_download_url // empty')
+          if [ -n "$URL" ]; then
+            echo "Downloading bannertool: $URL"
+            curl -fsSL -o /tmp/bannertool.zip "$URL"
+            mkdir -p /tmp/bannertool && unzip -o /tmp/bannertool.zip -d /tmp/bannertool
+            BIN=$(find /tmp/bannertool -type f -name bannertool -path '*linux*x86_64*' | head -n1)
+            [ -z "$BIN" ] && BIN=$(find /tmp/bannertool -type f -name bannertool | head -n1)
+          fi
+          if [ -z "${BIN:-}" ]; then
+            echo "No prebuilt bannertool found, building from source"
+            git clone --recursive --depth 1 https://github.com/Epicpkmn11/bannertool.git /tmp/bannertool-src
+            make -C /tmp/bannertool-src -j"$(nproc)"
+            BIN=$(find /tmp/bannertool-src -type f -name bannertool -perm -u+x | head -n1)
+          fi
+          install -m 755 "$BIN" /usr/local/bin/bannertool
+          bannertool 2>&1 | head -n 3 || true
+
+      - name: Install makerom
+        run: |
+          set -e
+          URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/3DSGuy/Project_CTR/releases/latest \
+            | jq -r '[.assets[] | select(.name | test("makerom.*ubuntu.*x86_64"; "i"))][0].browser_download_url // empty')
+          if [ -n "$URL" ]; then
+            echo "Downloading makerom: $URL"
+            curl -fsSL -o /tmp/makerom.zip "$URL"
+            mkdir -p /tmp/makerom && unzip -o /tmp/makerom.zip -d /tmp/makerom
+            BIN=$(find /tmp/makerom -type f -name makerom | head -n1)
+          fi
+          if [ -z "${BIN:-}" ]; then
+            echo "No prebuilt makerom found, building from source"
+            git clone --depth 1 https://github.com/3DSGuy/Project_CTR.git /tmp/Project_CTR
+            make -C /tmp/Project_CTR/makerom deps -j"$(nproc)"
+            make -C /tmp/Project_CTR/makerom -j"$(nproc)"
+            BIN=$(find /tmp/Project_CTR/makerom -type f -name makerom -perm -u+x | head -n1)
+          fi
+          install -m 755 "$BIN" /usr/local/bin/makerom
+          makerom 2>&1 | head -n 3 || true
+
+      # ---------------------------------------------------------------
+      - name: Unzip bundled archives
+        run: |
+          shopt -s nullglob
+          for z in *.zip; do
+            echo "Unzipping $z"
+            unzip -o "$z"
+          done
+
+      # ===============================================================
+      # YOUR EXISTING STEPS: paste unchanged here, e.g.
+      #   - your sed patching steps
+      #   - your python3 steps
+      #   - tex3ds (sprites.t3s -> sprites.t3x)
+      #   - compile, then smdhtool + 3dsxtool -> ao3-3ds.3dsx
+      # The CIA step below expects the linked ELF at ${APP_NAME}.elf
+      # (3dsxtool is run from that same ELF).
+      # ===============================================================
+
+      - name: Build banner and icon
+        run: |
+          set -e
+          bannertool makebanner \
+            -i cia/banner.png \
+            -a cia/banner.wav \
+            -o cia/banner.bnr
+          bannertool makesmdh \
+            -s "AO3 Reader" \
+            -l "Archive of Our Own reader for Nintendo 3DS" \
+            -p "ao3-3ds" \
+            -i cia/icon.png \
+            -o cia/icon.icn
+          ls -l cia/banner.bnr cia/icon.icn
+
+      - name: Create RSF (if the repo has none)
+        run: |
+          if [ ! -f cia/app.rsf ]; then
+            cat > cia/app.rsf <<'EOF'
+          BasicInfo:
+            Title                   : AO3 Reader
+            ProductCode             : CTR-P-AO3R
+            Logo                    : Nintendo
+
+          RomFs:
+            RootPath                : romfs
+
+          TitleInfo:
+            Category                : Application
+            UniqueId                : 0xA03A0
+
+          Option:
+            UseOnSD                 : true
+            FreeProductCode         : true
+            MediaFootPadding        : false
+            EnableCrypt             : false
+            EnableCompress          : true
+
+          AccessControlInfo:
+            CoreVersion             : 2
+            DescVersion             : 2
+            ReleaseKernelMajor      : "02"
+            ReleaseKernelMinor      : "33"
+            UseExtSaveData          : false
+            FileSystemAccess:
+              - DirectSdmc
+              - Sdmc
+            IdealProcessor          : 0
+            AffinityMask            : 1
+            Priority                : 16
+            MaxCpu                  : 0x9E
+            DisableDebug            : false
+            EnableForceDebug        : false
+            CanWriteSharedPage      : true
+            CanUsePrivilegedPriority: false
+            CanUseNonAlphabetAndNumber: true
+            PermitMainFunctionArgument: true
+            CanShareDeviceMemory    : true
+            RunnableOnSleep         : false
+            SpecialMemoryArrange    : true
+            ResourceLimitCategory   : Application
+            SystemModeExt           : Legacy
+            SystemMode              : 64MB
+            CpuSpeed                : 804MHz
+            EnableL2Cache           : true
+            ServiceAccessControl:
+              - APT:U
+              - ac:u
+              - am:net
+              - boss:U
+              - cam:u
+              - cecd:u
+              - cfg:u
+              - dlp:FKCL
+              - dlp:SRVR
+              - dsp::DSP
+              - frd:u
+              - fs:USER
+              - gsp::Gpu
+              - gsp::Lcd
+              - hid:USER
+              - http:C
+              - mic:u
+              - ndm:u
+              - news:u
+              - nwm::EXT
+              - nwm::UDS
+              - ptm:u
+              - soc:U
+              - ssl:C
+              - y2r:u
+              - nfc:u
+
+          SystemControlInfo:
+            SaveDataSize: 0KB
+            RemasterVersion: 0
+            StackSize: 0x40000
+          EOF
+          fi
+
+      - name: Package CIA
+        run: |
+          set -e
+          makerom -f cia \
+            -o "${APP_NAME}.cia" \
+            -elf "${APP_NAME}.elf" \
+            -rsf cia/app.rsf \
+            -icon cia/icon.icn \
+            -banner cia/banner.bnr \
+            -exefslogo \
+            -target t
+          ls -l "${APP_NAME}.cia" "${APP_NAME}.3dsx"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ao3-3ds
+          path: |
+            ao3-3ds.3dsx
+            ao3-3ds.cia
+          if-no-files-found: error
