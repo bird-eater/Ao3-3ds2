@@ -167,7 +167,6 @@ jobs:
             UniqueId                : 0xA03A0
 
           Option:
-            UseOnSD                 : true
             FreeProductCode         : true
             MediaFootPadding        : false
             EnableCrypt             : false
@@ -239,6 +238,7 @@ jobs:
         working-directory: ao3-3ds
         run: |
           set -e
+          sed -i '/UseOnSD/d' cia/*.rsf
           makerom -f cia \
             -o "${APP_NAME}.cia" \
             -elf "${APP_NAME}.elf" \
