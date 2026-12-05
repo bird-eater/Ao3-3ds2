@@ -110,7 +110,27 @@ jobs:
         working-directory: ao3-3ds
         run: |
           set -e
-          smdhtool --create "AO3 Reader" "Archive of Our Own reader for Nintendo 3DS" "ao3-3ds" cia/icon.png "${APP_NAME}.smdh"
+          ICON=$(find cia -iname "*icon*.png" 2>/dev/null | head -n1)
+          if [ -z "$ICON" ]; then ICON=$(find . -iname "*icon*.png" | head -n1); fi
+          if [ -z "$ICON" ]; then
+            echo "No icon PNG found, generating a 48x48 placeholder at cia/icon.png"
+            mkdir -p cia
+            ICON=cia/icon.png
+            python3 - <<'PY'
+          import struct, zlib
+          def chunk(t, d):
+              c = struct.pack(">I", len(d)) + t + d
+              return c + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+          raw = b"".join(b"\x00" + bytes([0x99, 0x00, 0x00, 0xff]) * 48 for _ in range(48))
+          png = (b"\x89PNG\r\n\x1a\n"
+                 + chunk(b"IHDR", struct.pack(">IIBBBBB", 48, 48, 8, 6, 0, 0, 0))
+                 + chunk(b"IDAT", zlib.compress(raw))
+                 + chunk(b"IEND", b""))
+          open("cia/icon.png", "wb").write(png)
+          PY
+          fi
+          echo "Using icon: $ICON"
+          smdhtool --create "AO3 Reader" "Archive of Our Own reader for Nintendo 3DS" "ao3-3ds" "$ICON" "${APP_NAME}.smdh"
           3dsxtool "${APP_NAME}.elf" "${APP_NAME}.3dsx" --smdh="${APP_NAME}.smdh" --romfs=romfs
           ls -l "${APP_NAME}.3dsx"
 
@@ -135,11 +155,31 @@ jobs:
             -i "$BANNER" \
             -a "$WAV" \
             -o cia/banner.bnr
+          ICON=$(find cia -iname "*icon*.png" 2>/dev/null | head -n1)
+          if [ -z "$ICON" ]; then ICON=$(find . -iname "*icon*.png" | head -n1); fi
+          if [ -z "$ICON" ]; then
+            echo "No icon PNG found, generating a 48x48 placeholder at cia/icon.png"
+            mkdir -p cia
+            ICON=cia/icon.png
+            python3 - <<'PY'
+          import struct, zlib
+          def chunk(t, d):
+              c = struct.pack(">I", len(d)) + t + d
+              return c + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+          raw = b"".join(b"\x00" + bytes([0x99, 0x00, 0x00, 0xff]) * 48 for _ in range(48))
+          png = (b"\x89PNG\r\n\x1a\n"
+                 + chunk(b"IHDR", struct.pack(">IIBBBBB", 48, 48, 8, 6, 0, 0, 0))
+                 + chunk(b"IDAT", zlib.compress(raw))
+                 + chunk(b"IEND", b""))
+          open("cia/icon.png", "wb").write(png)
+          PY
+          fi
+          echo "Using icon: $ICON"
           bannertool makesmdh \
             -s "AO3 Reader" \
             -l "Archive of Our Own reader for Nintendo 3DS" \
             -p "ao3-3ds" \
-            -i cia/icon.png \
+            -i "$ICON" \
             -o cia/icon.icn
           ls -l cia/banner.bnr cia/icon.icn
 
