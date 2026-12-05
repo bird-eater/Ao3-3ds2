@@ -7,8 +7,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          apt-get update && apt-get install -y unzip
+          apt-get update && apt-get install -y unzip python3
           unzip -o "*.zip"
+          python3 -c 's=open("ao3-3ds/source/music.c").read(); i=s.find("void sfx_play"); j=s.find("\n}", i)+2; open("ao3-3ds/source/music.c","w").write(s[:j]+"\n")'
           sed -i 's/-lcurl/-lmpg123 -lcurl/g' ao3-3ds/Makefile
           sed -i '/LIBS := -lmpg123$/d' ao3-3ds/Makefile
           sed -i 's/MIN_GAP_MS 600ULL/MIN_GAP_MS 1500ULL/g' ao3-3ds/source/net.c
