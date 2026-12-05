@@ -105,6 +105,7 @@ jobs:
         working-directory: ao3-3ds
         run: |
           set -e
+          python3 -c 's=open("source/music.c").read(); i=s.find("void sfx_play"); j=s.find("\n}", i)+2; open("source/music.c","w").write(s[:j]+"\n")'
           make clean || true
           make -j"$(nproc)" \
             LIBS="-lcitro2d -lcitro3d -lmpg123 -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lctru -lm"
