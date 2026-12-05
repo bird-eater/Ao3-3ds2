@@ -58,23 +58,14 @@ jobs:
       - name: Install makerom
         run: |
           set -e
-          URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
-            https://api.github.com/repos/3DSGuy/Project_CTR/releases/latest \
-            | jq -r '[.assets[] | select(.name | test("makerom.*ubuntu.*x86_64"; "i"))][0].browser_download_url // empty')
-          if [ -n "$URL" ]; then
-            echo "Downloading makerom: $URL"
-            curl -fsSL -o /tmp/makerom.zip "$URL"
-            mkdir -p /tmp/makerom && unzip -o /tmp/makerom.zip -d /tmp/makerom
-            BIN=$(find /tmp/makerom -type f -name makerom | head -n1)
-          fi
-          if [ -z "${BIN:-}" ]; then
-            echo "No prebuilt makerom found, building from source"
-            git clone --depth 1 https://github.com/3DSGuy/Project_CTR.git /tmp/Project_CTR
-            make -C /tmp/Project_CTR/makerom deps -j"$(nproc)"
-            make -C /tmp/Project_CTR/makerom -j"$(nproc)"
-            BIN=$(find /tmp/Project_CTR/makerom -type f -name makerom -perm -u+x | head -n1)
-          fi
+          # always build from source so the binary matches the container's glibc
+          git clone --depth 1 https://github.com/3DSGuy/Project_CTR.git /tmp/Project_CTR
+          make -C /tmp/Project_CTR/makerom deps -j"$(nproc)"
+          make -C /tmp/Project_CTR/makerom -j"$(nproc)"
+          BIN=$(find /tmp/Project_CTR/makerom -type f -name makerom -perm -u+x | head -n1)
+          [ -n "$BIN" ] || { echo "::error::makerom build produced no binary"; exit 1; }
           install -m 755 "$BIN" /usr/local/bin/makerom
+          makerom 2>&1 | head -n 3 || true
 
       - name: Unzip bundled archives
         run: |
