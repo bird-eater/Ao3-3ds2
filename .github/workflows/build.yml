@@ -106,6 +106,10 @@ jobs:
         run: |
           set -e
           python3 -c 's=open("source/music.c").read(); i=s.find("void sfx_play"); j=s.find("\n}", i)+2; open("source/music.c","w").write(s[:j]+"\n")'
+          sed -i 's/theme_export_json/ui_theme_export_json/g; s/theme_import_json/ui_theme_import_json/g' source/main.c
+          sed -i 's/-lcurl/-lmpg123 -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz/g' Makefile
+          sed -i '/LIBS := -lmpg123$/d' Makefile
+          sed -i '/sprites\.t3x/d' Makefile
           make clean || true
           make -j"$(nproc)" \
             LIBS="-lcitro2d -lcitro3d -lmpg123 -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lctru -lm"
