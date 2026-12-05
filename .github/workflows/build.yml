@@ -31,7 +31,7 @@ jobs:
         run: |
           set -e
           URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
-            https://api.github.com/repos/Epicpkmn11/bannertool/releases/latest \
+            https://github.com \
 
             | jq -r '[.assets[] | select(.name | test("\\.zip$"))][0].browser_download_url // empty')
           if [ -n "$URL" ]; then
@@ -46,7 +46,7 @@ jobs:
         run: |
           set -e
           URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
-            https://api.github.com/repos/3DSGuy/Project_CTR/releases/latest \
+            https://github.com \
 
             | jq -r '[.assets[] | select(.name | test("makerom.*ubuntu.*x86_64"; "i"))][0].browser_download_url // empty')
           if [ -n "$URL" ]; then
