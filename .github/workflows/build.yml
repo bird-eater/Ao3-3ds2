@@ -11,7 +11,7 @@ jobs:
           unzip -o "*.zip"
           python3 -c 's=open("ao3-3ds/source/music.c").read(); i=s.find("void sfx_play"); j=s.find("\n}", i)+2; open("ao3-3ds/source/music.c","w").write(s[:j]+"\n")'
           sed -i 's/theme_export_json/ui_theme_export_json/g; s/theme_import_json/ui_theme_import_json/g' ao3-3ds/source/main.c
-          sed -i 's/-lcurl/-lmpg123 -lcurl -lmbedtls -lmbedx509 -lmbedcrypto/g' ao3-3ds/Makefile
+          sed -i 's/-lcurl/-lmpg123 -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz/g' ao3-3ds/Makefile
           sed -i '/LIBS := -lmpg123$/d' ao3-3ds/Makefile
           sed -i 's/MIN_GAP_MS 600ULL/MIN_GAP_MS 1500ULL/g' ao3-3ds/source/net.c
           sed -i 's/RETRY_WAIT_S 5/RETRY_WAIT_S 15/g' ao3-3ds/source/net.c
