@@ -133,9 +133,22 @@ jobs:
         working-directory: ao3-3ds
         run: |
           set -e
+          WAV=$(find cia -iname "*.wav" | head -n1)
+          BANNER=$(find cia -iname "*banner*.png" | head -n1)
+          if [ -z "$BANNER" ]; then
+            echo "::error::No banner PNG (*banner*.png) found in cia/"
+            exit 1
+          fi
+          if [ -z "$WAV" ]; then
+            echo "No .wav found in cia/, generating a short silent one"
+            WAV=cia/banner.wav
+            python3 -c 'import wave; w=wave.open("cia/banner.wav","wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050); w.writeframes(b"\x00\x00"*22050); w.close()'
+          fi
+          echo "Using banner image: $BANNER"
+          echo "Using banner audio: $WAV"
           bannertool makebanner \
-            -i cia/banner.png \
-            -a cia/banner.wav \
+            -i "$BANNER" \
+            -a "$WAV" \
             -o cia/banner.bnr
           bannertool makesmdh \
             -s "AO3 Reader" \
