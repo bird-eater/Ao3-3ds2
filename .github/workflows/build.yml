@@ -176,7 +176,6 @@ jobs:
             UseExtSaveData          : false
             FileSystemAccess:
               - DirectSdmc
-              - Sdmc
             IdealProcessor          : 0
             AffinityMask            : 1
             Priority                : 16
