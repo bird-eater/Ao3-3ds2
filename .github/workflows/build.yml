@@ -143,11 +143,13 @@ jobs:
             -o cia/icon.icn
           ls -l cia/banner.bnr cia/icon.icn
 
-      - name: Create RSF (if the repo has none)
+      - name: Create RSF
         working-directory: ao3-3ds
         run: |
-          if [ ! -f cia/app.rsf ]; then
-            cat > cia/app.rsf <<'EOF'
+          set -e
+          mkdir -p cia
+          {
+            cat <<'EOF'
           BasicInfo:
             Title                   : AO3 Reader
             ProductCode             : CTR-P-AO3R
@@ -220,13 +222,18 @@ jobs:
               - ssl:C
               - y2r:u
               - nfc:u
+            SystemCallAccess:
+          EOF
+            for i in $(seq 1 123); do printf '    Syscall%03d: %d\n' "$i" "$i"; done
+            cat <<'EOF'
 
           SystemControlInfo:
             SaveDataSize: 0KB
             RemasterVersion: 0
             StackSize: 0x40000
           EOF
-          fi
+          } > cia/app.rsf
+          grep -c "Syscall" cia/app.rsf
 
       - name: Package CIA
         working-directory: ao3-3ds
