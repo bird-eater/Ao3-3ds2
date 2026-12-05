@@ -110,6 +110,12 @@ jobs:
           sed -i 's/-lcurl/-lmpg123 -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz/g' Makefile
           sed -i '/LIBS := -lmpg123$/d' Makefile
           sed -i '/sprites\.t3x/d' Makefile
+          sed -i 's/MIN_GAP_MS 600ULL/MIN_GAP_MS 1500ULL/g' source/net.c
+          sed -i 's/RETRY_WAIT_S 5/RETRY_WAIT_S 15/g' source/net.c
+          sed -i "s/c == '~'/c == '~' || c == 0x27 || c == 0x2A/g" source/net.c
+          sed -i 's/curl_easy_setopt(\([^,]*\), *CURLOPT_URL, *\([^)]*\));/for(char *q=\2;*q;q++) if(q[0]==0x25\&\&q[1]==0x32\&\&q[2]==0x37){*q=0x27;memmove(q+1,q+3,strlen(q+3)+1);} curl_easy_setopt(\1, CURLOPT_URL, \2);/' source/net.c
+          sed -i 's/static int on_progress/typedef void (*NetProgressFn)(long, long);\nstatic NetProgressFn g_prog_fn = NULL;\nvoid net_set_progress(NetProgressFn fn) { g_prog_fn = fn; }\nstatic int on_progress/' source/net.c
+          sed -i '/on_progress/,/^}/ s/hidScanInput();/hidScanInput(); if (g_prog_fn) g_prog_fn((long)b, (long)a);/' source/net.c
           make clean || true
           make -j"$(nproc)" \
             LIBS="-lcitro2d -lcitro3d -lmpg123 -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lctru -lm"
