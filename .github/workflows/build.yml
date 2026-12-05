@@ -20,7 +20,7 @@ jobs:
           sed -i 's/static int on_progress/typedef void (*NetProgressFn)(long, long);\nstatic NetProgressFn g_prog_fn = NULL;\nvoid net_set_progress(NetProgressFn fn) { g_prog_fn = fn; }\nstatic int on_progress/' ao3-3ds/source/net.c
           sed -i '/on_progress/,/^}/ s/hidScanInput();/hidScanInput(); if (g_prog_fn) g_prog_fn((long)b, (long)a);/' ao3-3ds/source/net.c
           cp ao3-3ds/cia/icon.png ao3-3ds/icon.png
-          cd ao3-3ds && printf '\nromfs/gfx/sprites.t3x: ../gfx/sprites.t3s\n\t@mkdir -p romfs/gfx\n\ttex3ds -i $< -o $@\n' >> Makefile && touch Makefile source/* && make clean && make -j4 ao3-3ds.elf && mkdir -p romfs/gfx && tex3ds -i gfx/sprites.t3s -o romfs/gfx/sprites.t3x && smdhtool --create "AO3 3DS" "Archive of Our Own Reader" "bird-eat" icon.png ao3-3ds.smdh && 3dsxtool ao3-3ds.elf ao3-3ds.3dsx --smdh=ao3-3ds.smdh --romfs=romfs
+          cd ao3-3ds && printf '\nromfs/gfx/sprites.t3x: ../gfx/sprites.t3s\n\t@mkdir -p romfs/gfx\n\ttex3ds -i $< -o $@\n' >> Makefile && touch Makefile source/* && make clean && make ao3-3ds.elf && mkdir -p romfs/gfx && tex3ds -i gfx/sprites.t3s -o romfs/gfx/sprites.t3x && smdhtool --create "AO3 3DS" "Archive of Our Own Reader" "bird-eat" icon.png ao3-3ds.smdh && 3dsxtool ao3-3ds.elf ao3-3ds.3dsx --smdh=ao3-3ds.smdh --romfs=romfs
       - uses: actions/upload-artifact@v4
         with:
           name: ao3-3ds-build
